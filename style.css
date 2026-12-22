@@ -211,6 +211,13 @@ a.btn{text-decoration:none;text-align:center}
 .testbar{flex:none}
 
 .wt{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;flex:none;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.wt{position:relative}
+.tray{display:none;position:absolute;left:0;top:50px;z-index:20;grid-template-columns:repeat(5,52px);gap:8px;padding:10px;border-radius:18px;background:#232326;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.6)}
+.tray.open{display:grid}
+.tray button{width:52px;height:52px;border-radius:14px;background:var(--card2);font-size:28px;padding:0}
+.rbar{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:12px}
+.rbar button{height:44px;border-radius:10px;background:var(--card2);font-size:20px;padding:0}
+.tray button:active,.rbar button:active{transform:scale(.88)}
 .wt .ttl{text-align:center;font-weight:800;font-size:19px}
 .wt .ttl span{color:var(--acc)}
 .wt .ttl small{display:block;font-size:12px;font-weight:500;color:var(--mut)}

@@ -10,6 +10,7 @@ const REF_NO = 2012, REF_DAY = "2026-12-22";   // Wordle Türkçe #2012 = 22 Ara
 const ABC = "abcçdefgğhıijklmnoöprsştuüvyz";
 const KEYS = ["ertyuıopğü", "asdfghjklşi", "zcvbnmöç"];
 const IDS = ["m", "e"], DEFAULT_NAMES = { m: "1. Oyuncu", e: "2. Oyuncu" };
+const REACTS = ["😂", "🔥", "😏", "❤️", "🤍", "😘", "💋", "😤", "👀", "🥱"];   // Düello ile aynı
 const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const FLIP_MS = 1450;
 
@@ -67,6 +68,7 @@ async function makeFirebase(cfg) {
     set: (p, v) => F.set(r(p), v),
     update: (p, v) => F.update(r(p), v),
     remove: (p) => F.remove(r(p)),
+    push: (p, v) => F.push(r(p), v),
     tx: (p, fn) => F.runTransaction(r(p), fn),
   };
 }
@@ -93,6 +95,7 @@ function makeLocal() {
     set: async (p, v) => { tree = load(); setAt(p, v); commit(); },
     update: async (p, o) => { tree = load(); for (const k in o) setAt(p + "/" + k, o[k]); commit(); },
     remove: async (p) => { tree = load(); setAt(p, null); commit(); },
+    push: async (p, v) => { tree = load(); setAt(p + "/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v); commit(); },
     tx: async (p, fn) => { tree = load(); const nv = fn(clone(getAt(p))); if (nv !== undefined) { setAt(p, nv); commit(); return { committed: true }; } return { committed: false }; },
   };
 }
@@ -123,7 +126,7 @@ async function loadWord() {
 const answer = () => words[noOf(S.day)] || null;
 
 /* ===== Durum ===== */
-const S = { me: null, users: {}, days: {}, w: null, loaded: false, day: null, page: "oyun", cur: "", anim: -1, animT: null, tried: false, seenOpp: -1, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, sending: false };
+const S = { me: null, users: {}, days: {}, w: null, loaded: false, day: null, page: "oyun", cur: "", anim: -1, animT: null, tried: false, seenOpp: -1, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, tray: false, sending: false };
 const name = (id) => S.users?.[id]?.name || DEFAULT_NAMES[id];
 const avOf = (id) => normalizeAv(S.users?.[id]?.av, DEFAULT_AV[id]);
 const avHTML = (id, size, cls = "") => `<span class="av ${cls}">${avatarSVG(avOf(id), size)}</span>`;
@@ -198,10 +201,13 @@ function testBar() {
   <button data-act="reset">♻️ Sıfırla</button><button data-act="switch">👥 Kullanıcı değiştir</button></div></div>`;
 }
 function header() {
-  return `${testBar()}<div class="wt"><span></span>
+  return `${testBar()}<div class="wt"><button class="ic" data-act="tray" aria-label="Emoji gönder">😊</button>
   <div class="ttl">Kelime <span>Düellosu</span><small>${dayLabel(S.day)} · #${noOf(S.day)}</small></div>
-  <button class="ic" data-act="page" data-p="profil" aria-label="Profilim">${avHTML(S.me, 36)}</button></div>`;
+  <button class="ic" data-act="page" data-p="profil" aria-label="Profilim">${avHTML(S.me, 36)}</button>
+  <div class="tray ${S.tray ? "open" : ""}">${emojis()}</div></div>`;
 }
+const emojis = () => REACTS.map((e) => `<button data-act="react" data-e="${e}" aria-label="${e} gönder">${e}</button>`).join("");
+const reactBar = () => `<div class="rbar">${emojis()}</div>`;
 function rowHTML(r, gs, a, typing) {
   const g = gs[r]; let cells = "";
   if (g) { const c = colors(g, a), an = S.anim === r && typing; for (let i = 0; i < 5; i++) cells += `<div class="tl ${c[i]} ${an ? "flip" : ""}" style="--i:${i}">${up(g[i])}</div>`; }
@@ -256,11 +262,11 @@ function viewGame() {
   if (!mine || S.anim >= 0) return `${header()}${banner()}<div class="play">${board(me, true)}${oppPanel()}</div>${keyboard()}`;
   if (!his) return `${header()}${banner()}<div class="play">${board(me, false)}${oppPanel()}</div>
     <div class="card center" style="margin:12px 0 0"><h2>${mine === 7 ? "Bu sefer olmadı" : `${nTxt(mine)} ile buldun!`}</h2>
-    ${mine === 7 ? `<div class="ansr">${up(a)}</div>` : ""}<p class="mut" style="margin:6px 0 0">${esc(name(op))} bitirince tahminler açılacak<span class="dots"></span></p></div>`;
+    ${mine === 7 ? `<div class="ansr">${up(a)}</div>` : ""}<p class="mut" style="margin:6px 0 0">${esc(name(op))} bitirince tahminler açılacak<span class="dots"></span></p>${reactBar()}</div>`;
   const w = winner(), tie = result("m") === result("e") && w !== "d";
   const col = (id) => `<div class="c ${w === id ? "win" : ""}">${avHTML(id, 56, w === id ? "gold" : "")}<div class="nm">${esc(name(id))}</div><div class="n">${nTxt(result(id))}</div><div class="mut small">${saat(id)}</div>${board(id, false)}</div>`;
   return `${header()}<div class="card res"><h2>${w === "d" ? "🤝 Berabere!" : `👑 ${esc(name(w))} kazandı!`}</h2>${tie ? `<div class="mut small" style="margin-bottom:8px">İkiniz de ${result(w)}. tahminde bildiniz, ilk bilen kazandı</div>` : ""}<div class="mut small">Günün kelimesi</div><div class="ansr">${up(a)}</div>
-    <div class="duo">${col(me)}${col(op)}</div>${tally()}</div>
+    <div class="duo">${col(me)}${col(op)}</div>${reactBar()}${tally()}</div>
     ${countdown()}`;
 }
 function viewProfile() {
@@ -351,6 +357,31 @@ function runBot() {
   }, 3000 + Math.random() * 4000);
 }
 
+/* ===== Emojiler ===== */
+function sendReact(e) {
+  floatEmoji(e);
+  db.push(`tepki/${S.day}`, { f: S.me, em: e, ts: now() }).catch(() => toast("Emoji gönderilemedi"));
+  if (TEST && S.bot) setTimeout(() => db.push(`tepki/${S.day}`, { f: other(S.me), em: REACTS[Math.floor(Math.random() * REACTS.length)], ts: now() }), 1500);
+}
+function floatEmoji(e, from) {
+  const fx = $("#fx");
+  for (let k = 0; k < (from ? 5 : 3); k++) {
+    const d = document.createElement("div"); d.className = "fly"; d.textContent = e;
+    d.style.left = 10 + Math.random() * 80 + "%"; d.style.animationDelay = k * 0.15 + "s";
+    fx.appendChild(d); setTimeout(() => d.remove(), 3400);
+  }
+  if (from) toast(`${from}: ${e}`, 2600);
+}
+function onReact(r) {
+  r = r || {};
+  if (!S.seenReact) { S.seenReact = new Set(Object.keys(r)); return; }   // sayfa açılmadan önce atılanları oynatma
+  for (const [k, v] of Object.entries(r)) {
+    if (S.seenReact.has(k)) continue;
+    S.seenReact.add(k);
+    if (S.me && v && v.f === other(S.me) && REACTS.includes(v.em)) floatEmoji(v.em, name(v.f));
+  }
+}
+
 /* ===== Etkileşim ===== */
 document.addEventListener("pointerdown", (ev) => { const b = ev.target.closest("[data-k]"); if (b) { ev.preventDefault(); press(b.dataset.k); } });
 document.addEventListener("keydown", (ev) => {
@@ -360,9 +391,13 @@ document.addEventListener("keydown", (ev) => {
   else if (ev.key.length === 1) press(ev.key.toLocaleLowerCase("tr"));
 });
 document.addEventListener("click", async (ev) => {
-  const b = ev.target.closest("[data-act]"); if (!b || b.tagName === "FORM") return;
+  const b = ev.target.closest("[data-act]");
+  if (S.tray && !ev.target.closest(".tray") && b?.dataset.act !== "tray") { S.tray = false; $(".tray")?.classList.remove("open"); }
+  if (!b || b.tagName === "FORM") return;
   switch (b.dataset.act) {
     case "pick": S.me = b.dataset.id; store.setItem(ME_KEY, S.me); S.draft = null; S.seenOpp = -1; onData(); break;
+    case "tray": S.tray = !S.tray; $(".tray")?.classList.toggle("open", S.tray); b.blur(); break;
+    case "react": sendReact(b.dataset.e); b.blur(); break;
     case "editnames": S.editNames = true; render(true); break;
     case "page": S.page = b.dataset.p; S.draft = null; render(true); scrollTo(0, 0); break;
     case "avtab": { const nm = $("#nm"); if (nm) S.draft.name = nm.value; S.avTab = b.dataset.t; render(true); break; }
@@ -404,6 +439,8 @@ function subscribeDay() {
   S.unsub?.(); S.day = dayOf(now()); S.w = null; S.loaded = false; S.cur = ""; S.anim = -1; S.seenOpp = -1; S.tried = false; wordNext = 0;
   const day = S.day;
   S.unsub = db.on(`wordle/${day}`, (v) => { if (day !== S.day) return; S.w = v; S.loaded = true; onData(); });
+  S.unsubReact?.(); S.seenReact = null;
+  S.unsubReact = db.on(`tepki/${day}`, (v) => { if (day === S.day) onReact(v); });
   loadWord();
 }
 function tick() {
@@ -413,6 +450,7 @@ function tick() {
 }
 async function cleanup() {
   try { const all = await db.get("wordle"), keep = new Date(Date.parse(S.day) - 7 * D).toISOString().slice(0, 10); for (const k of Object.keys(all || {})) if (k < keep) db.remove(`wordle/${k}`); } catch {}
+  try { const all = await db.get("tepki"); for (const k of Object.keys(all || {})) if (k < S.day) db.remove(`tepki/${k}`); } catch {}
 }
 async function init() {
   const app = $("#app"); app.className = "w scroll";
