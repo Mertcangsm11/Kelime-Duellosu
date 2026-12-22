@@ -1,0 +1,36 @@
+name: Gunun kelimesi
+on:
+  schedule:
+    - cron: "40 20 * * *"
+    - cron: "12 21 * * *"
+    - cron: "17 4 * * *"
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/kelime.yml", "kelime-cek.mjs"]
+permissions:
+  contents: write
+concurrency:
+  group: kelime
+  cancel-in-progress: false
+jobs:
+  kelime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node kelime-cek.mjs
+      - name: Kaydet
+        if: always()
+        run: |
+          git add gunluk.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Gunun kelimesi guncellendi"
+          git pull --rebase
+          git push
