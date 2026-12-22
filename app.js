@@ -201,13 +201,11 @@ function testBar() {
   <button data-act="reset">♻️ Sıfırla</button><button data-act="switch">👥 Kullanıcı değiştir</button></div></div>`;
 }
 function header() {
-  return `${testBar()}<div class="wt"><button class="ic" data-act="tray" aria-label="Emoji gönder">😊</button>
+  return `${testBar()}<div class="wt"><button class="ic emo" data-act="tray" aria-label="Emojileri aç veya kapat" aria-expanded="${S.tray}">😊</button>
   <div class="ttl">Kelime <span>Düellosu</span><small>${dayLabel(S.day)} · #${noOf(S.day)}</small></div>
-  <button class="ic" data-act="page" data-p="profil" aria-label="Profilim">${avHTML(S.me, 36)}</button>
-  <div class="tray ${S.tray ? "open" : ""}">${emojis()}</div></div>`;
+  <button class="ic" data-act="page" data-p="profil" aria-label="Profilim">${avHTML(S.me, 36)}</button></div>${reactBar()}`;
 }
-const emojis = () => REACTS.map((e) => `<button data-act="react" data-e="${e}" aria-label="${e} gönder">${e}</button>`).join("");
-const reactBar = () => `<div class="rbar">${emojis()}</div>`;
+const reactBar = () => `<div class="rbar ${S.tray ? "open" : ""}">${REACTS.map((e) => `<button data-act="react" data-e="${e}" aria-label="${e} gönder">${e}</button>`).join("")}</div>`;
 function rowHTML(r, gs, a, typing) {
   const g = gs[r]; let cells = "";
   if (g) { const c = colors(g, a), an = S.anim === r && typing; for (let i = 0; i < 5; i++) cells += `<div class="tl ${c[i]} ${an ? "flip" : ""}" style="--i:${i}">${up(g[i])}</div>`; }
@@ -262,11 +260,11 @@ function viewGame() {
   if (!mine || S.anim >= 0) return `${header()}${banner()}<div class="play">${board(me, true)}${oppPanel()}</div>${keyboard()}`;
   if (!his) return `${header()}${banner()}<div class="play">${board(me, false)}${oppPanel()}</div>
     <div class="card center" style="margin:12px 0 0"><h2>${mine === 7 ? "Bu sefer olmadı" : `${nTxt(mine)} ile buldun!`}</h2>
-    ${mine === 7 ? `<div class="ansr">${up(a)}</div>` : ""}<p class="mut" style="margin:6px 0 0">${esc(name(op))} bitirince tahminler açılacak<span class="dots"></span></p>${reactBar()}</div>`;
+    ${mine === 7 ? `<div class="ansr">${up(a)}</div>` : ""}<p class="mut" style="margin:6px 0 0">${esc(name(op))} bitirince tahminler açılacak<span class="dots"></span></p></div>`;
   const w = winner(), tie = result("m") === result("e") && w !== "d";
   const col = (id) => `<div class="c ${w === id ? "win" : ""}">${avHTML(id, 56, w === id ? "gold" : "")}<div class="nm">${esc(name(id))}</div><div class="n">${nTxt(result(id))}</div><div class="mut small">${saat(id)}</div>${board(id, false)}</div>`;
   return `${header()}<div class="card res"><h2>${w === "d" ? "🤝 Berabere!" : `👑 ${esc(name(w))} kazandı!`}</h2>${tie ? `<div class="mut small" style="margin-bottom:8px">İkiniz de ${result(w)}. tahminde bildiniz, ilk bilen kazandı</div>` : ""}<div class="mut small">Günün kelimesi</div><div class="ansr">${up(a)}</div>
-    <div class="duo">${col(me)}${col(op)}</div>${reactBar()}${tally()}</div>
+    <div class="duo">${col(me)}${col(op)}</div>${tally()}</div>
     ${countdown()}`;
 }
 function viewProfile() {
@@ -392,11 +390,10 @@ document.addEventListener("keydown", (ev) => {
 });
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("[data-act]");
-  if (S.tray && !ev.target.closest(".tray") && b?.dataset.act !== "tray") { S.tray = false; $(".tray")?.classList.remove("open"); }
   if (!b || b.tagName === "FORM") return;
   switch (b.dataset.act) {
     case "pick": S.me = b.dataset.id; store.setItem(ME_KEY, S.me); S.draft = null; S.seenOpp = -1; onData(); break;
-    case "tray": S.tray = !S.tray; $(".tray")?.classList.toggle("open", S.tray); b.blur(); break;
+    case "tray": S.tray = !S.tray; $(".rbar")?.classList.toggle("open", S.tray); b.setAttribute("aria-expanded", S.tray); b.blur(); break;
     case "react": sendReact(b.dataset.e); b.blur(); break;
     case "editnames": S.editNames = true; render(true); break;
     case "page": S.page = b.dataset.p; S.draft = null; render(true); scrollTo(0, 0); break;
