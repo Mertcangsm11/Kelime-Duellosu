@@ -126,7 +126,7 @@ async function loadWord() {
 const answer = () => words[noOf(S.day)] || null;
 
 /* ===== Durum ===== */
-const S = { me: null, users: {}, days: {}, w: null, loaded: false, day: null, page: "oyun", cur: "", anim: -1, animT: null, tried: false, seenOpp: -1, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, tray: false, lastBn: "", sending: false };
+const S = { me: null, users: {}, w: null, loaded: false, day: null, page: "oyun", cur: "", anim: -1, animT: null, tried: false, seenOpp: -1, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, tray: false, lastBn: "", sending: false };
 const name = (id) => S.users?.[id]?.name || DEFAULT_NAMES[id];
 const avOf = (id) => normalizeAv(S.users?.[id]?.av, DEFAULT_AV[id]);
 const avHTML = (id, size, cls = "") => `<span class="av ${cls}">${avatarSVG(avOf(id), size)}</span>`;
@@ -240,10 +240,6 @@ function keyboard() {
 function countdown() {
   return `<div class="card center"><div class="mut small">Yeni kelime saat 00:00'da</div><div class="cdbig" data-to="${nextMidnight(S.day)}">${hms(nextMidnight(S.day) - now())}</div></div>`;
 }
-function tally() {
-  const c = { m: 0, e: 0 }; for (const k in S.days || {}) { const w = S.days[k]?.wordle; if (w === "m" || w === "e") c[w]++; }
-  return `<p class="mut small" style="margin:12px 0 0">Wordle skoru: ${esc(name(S.me))} ${c[S.me]} – ${c[other(S.me)]} ${esc(name(other(S.me)))}</p>`;
-}
 function banner() {
   const w = winner(true), me = S.me, op = other(me);
   if (w === me) return `<div class="bn win">👑 Kazandın!<small>${esc(name(op))} kelimeyi bulmaya devam ediyor</small></div>`;
@@ -266,7 +262,7 @@ function viewGame() {
   const w = winner(), tie = result("m") === result("e") && w !== "d";
   const col = (id) => `<div class="c ${w === id ? "win" : ""}">${avHTML(id, 56, w === id ? "gold" : "")}<div class="nm">${esc(name(id))}</div><div class="n">${nTxt(result(id))}</div><div class="mut small">${saat(id)}</div>${board(id, false)}</div>`;
   return `${header()}<div class="card res"><h2>${w === "d" ? "🤝 Berabere!" : `👑 ${esc(name(w))} kazandı!`}</h2>${tie ? `<div class="mut small" style="margin-bottom:8px">İkiniz de ${result(w)}. tahminde bildiniz, ilk bilen kazandı</div>` : ""}<div class="mut small">Günün kelimesi</div><div class="ansr">${up(a)}</div>
-    <div class="duo">${col(me)}${col(op)}</div>${tally()}</div>
+    <div class="duo">${col(me)}${col(op)}</div></div>
     ${countdown()}`;
 }
 function viewProfile() {
@@ -462,7 +458,6 @@ async function init() {
   }
   S.me = store.getItem(ME_KEY); if (!IDS.includes(S.me)) S.me = null;
   db.on("users", (v) => { S.users = v || {}; S.usersLoaded = true; if (S.anim < 0) render(); });
-  db.on("days", (v) => { S.days = v || {}; if (S.anim < 0 && S.page === "oyun" && S.me && result(S.me)) render(); });
   subscribeDay();
   setInterval(tick, 500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { wordNext = 0; tick(); } });
