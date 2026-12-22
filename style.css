@@ -285,3 +285,7 @@ a.btn{text-decoration:none;text-align:center}
 .sw{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 @media (prefers-reduced-motion:reduce){.flip,.pop,.shake,.mr.new i,.av.pulse{animation:none}}
 @container (max-height:250px){.op{gap:5px}.op .av{display:none}.op .st{min-height:0}}
+/* sonuç ekranı: emojiler açılınca kart aşağı kayar (oyun sırasında hiçbir şey kaymaz) */
+#app.w.scroll>.wt{transition:margin-bottom .18s ease-out}
+#app.w.scroll>.wt:has(.rbar.open){margin-bottom:calc(var(--sl) + 20px)}
+@media (prefers-reduced-motion:reduce){#app.w.scroll>.wt{transition:none}}
