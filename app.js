@@ -126,7 +126,7 @@ async function loadWord() {
 const answer = () => words[noOf(S.day)] || null;
 
 /* ===== Durum ===== */
-const S = { me: null, users: {}, days: {}, w: null, loaded: false, day: null, page: "oyun", cur: "", anim: -1, animT: null, tried: false, seenOpp: -1, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, tray: false, sending: false };
+const S = { me: null, users: {}, days: {}, w: null, loaded: false, day: null, page: "oyun", cur: "", anim: -1, animT: null, tried: false, seenOpp: -1, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, tray: false, lastBn: "", sending: false };
 const name = (id) => S.users?.[id]?.name || DEFAULT_NAMES[id];
 const avOf = (id) => normalizeAv(S.users?.[id]?.av, DEFAULT_AV[id]);
 const avHTML = (id, size, cls = "") => `<span class="av ${cls}">${avatarSVG(avOf(id), size)}</span>`;
@@ -203,7 +203,7 @@ function testBar() {
 function header() {
   return `${testBar()}<div class="wt"><button class="ic emo" data-act="tray" aria-label="Emojileri aç veya kapat" aria-expanded="${S.tray}">😊</button>
   <div class="ttl">Kelime <span>Düellosu</span><small>${dayLabel(S.day)} · #${noOf(S.day)}</small></div>
-  <button class="ic" data-act="page" data-p="profil" aria-label="Profilim">${avHTML(S.me, 36)}</button></div>${reactBar()}`;
+  <button class="ic" data-act="page" data-p="profil" aria-label="Profilim">${avHTML(S.me, 36)}</button>${reactBar()}</div>`;
 }
 const reactBar = () => `<div class="rbar ${S.tray ? "open" : ""}">${REACTS.map((e) => `<button data-act="react" data-e="${e}" aria-label="${e} gönder">${e}</button>`).join("")}</div>`;
 function rowHTML(r, gs, a, typing) {
@@ -256,9 +256,11 @@ function banner() {
 function viewGame() {
   const a = answer(), me = S.me, op = other(me);
   if (!a) return `${header()}<div class="wait"><h2>${S.tried ? "Günün kelimesi henüz gelmedi" : "Kelime yükleniyor"}<span class="dots"></span></h2><p class="mut">${S.tried ? "Gelir gelmez oyun kendiliğinden açılacak." : ""}</p></div>`;
-  const mine = result(me), his = result(op);
-  if (!mine || S.anim >= 0) return `${header()}${banner()}<div class="play">${board(me, true)}${oppPanel()}</div>${keyboard()}`;
-  if (!his) return `${header()}${banner()}<div class="play">${board(me, false)}${oppPanel()}</div>
+  const mine = result(me), his = result(op), bn = banner();
+  if (bn !== S.lastBn) { S.lastBn = bn; if (bn) S.tray = false; }      // yeni sonuç yazısı emojilerin altında kalmasın
+  const slot = `<div class="slot">${bn}</div>`;                        // emojiler de burada açılır; yeri hep ayrılı
+  if (!mine || S.anim >= 0) return `${header()}${slot}<div class="play">${board(me, true)}${oppPanel()}</div>${keyboard()}`;
+  if (!his) return `${header()}${slot}<div class="play">${board(me, false)}${oppPanel()}</div>
     <div class="card center" style="margin:12px 0 0"><h2>${mine === 7 ? "Bu sefer olmadı" : `${nTxt(mine)} ile buldun!`}</h2>
     ${mine === 7 ? `<div class="ansr">${up(a)}</div>` : ""}<p class="mut" style="margin:6px 0 0">${esc(name(op))} bitirince tahminler açılacak<span class="dots"></span></p></div>`;
   const w = winner(), tie = result("m") === result("e") && w !== "d";
